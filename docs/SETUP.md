@@ -421,6 +421,13 @@ The files aren't in this repo, because redistribution isn't stated as allowed.
      on the laptop it had reached 25.6 GB on `C:`. The Dev Drive's 75 GB has room for it, and `C:`
      keeps its space for Windows and apps. If Docker is already set up, the same setting moves the existing disk. Don't
      move the file by hand, or Docker Desktop loses track of it.
+
+     A prune frees space *inside* the disk but not on `D:`: Docker Desktop 4.95 has its own VHDX
+     compaction disabled. When `D:` runs low, run `dprune` (or `docker builder prune -af` — the
+     build cache is usually most of it), then `pwsh -File .\scripts\compact-docker.ps1`. It asks
+     for admin, stops Docker Desktop and WSL, and compacts the file; images and volumes stay. On
+     2026-10-20 a 22.7 GB build cache had taken the file to 41.2 GB; prune plus compact brought it
+     to 23.2 GB.
    - *Docker Engine* should show this repo's `daemon.json`.
 5. **Startup apps.** Your call, not the repo's — `doctor.ps1` only *lists* what starts at sign-in, it
    no longer has an opinion about any of it. The ones usually worth turning off in

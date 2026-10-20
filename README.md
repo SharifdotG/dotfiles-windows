@@ -95,6 +95,7 @@ with a fresh environment.
 | `tune\laptop.ps1`, `tune\desktop.ps1` | The machine-specific end of `tune.ps1` |
 | `scripts\doctor.ps1` | Read-only. Checks the tuning is actually in effect and shows where the RAM is going |
 | `scripts\doctor\laptop.ps1`, `scripts\doctor\desktop.ps1` | The machine-specific checks |
+| `scripts\compact-docker.ps1` | Admin. Shrinks Docker's `docker_data.vhdx` on `D:` after a prune, since Docker Desktop no longer does |
 | `docs\SETUP.md` | The shared runbook: pre-wipe backup, apps, apply, restore |
 | `docs\LAPTOP.md`, `docs\DESKTOP.md` | Each machine's BIOS, install, drivers, power and measurements. The desktop's also covers the HDD's ext4-to-NTFS move, Memory Integrity and gaming |
 | `migrate/backup.sh` | Bash, run on the laptop's CachyOS before the wipe. Puts the named projects' (`-p`) local-only files, their databases and volumes, MCP servers, skills and Claude sessions into one checksummed folder. Reuses `dotfiles-linux`'s `db-backup.sh` and `agents-backup.sh` |

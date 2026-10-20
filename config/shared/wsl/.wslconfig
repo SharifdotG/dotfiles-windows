@@ -51,4 +51,9 @@ autoMemoryReclaim=dropCache
 # 25.6 GB with 17 GB in use (checked with `fsutil sparse queryflag`, 2026-09-24).
 # Docker's disk grows and never shrinks, so SETUP stage 3 puts it on the Dev
 # Drive instead of C:. Kept for any other WSL disk.
+#
+# Docker Desktop 4.95 has its own compaction of docker_data.vhdx disabled too, so
+# a prune doesn't give D: anything back either. After a prune, run
+# scripts\compact-docker.ps1 (admin): it stops Docker and WSL and runs diskpart's
+# `compact vdisk`. 41.2 GB -> 23.2 GB on 2026-10-20.
 sparseVhd=true
