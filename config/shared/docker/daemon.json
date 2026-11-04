@@ -10,8 +10,8 @@
           "maxUsedSpace": "2GB",
           "filter": ["type=source.local,type=exec.cachemount,type=source.git.checkout"]
         },
-        { "maxUsedSpace": "10GB" },
-        { "maxUsedSpace": "10GB", "all": true }
+        { "maxUsedSpace": "4GB" },
+        { "maxUsedSpace": "4GB", "all": true }
       ]
     }
   },

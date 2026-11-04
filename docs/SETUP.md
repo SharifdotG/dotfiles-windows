@@ -428,7 +428,10 @@ The files aren't in this repo, because redistribution isn't stated as allowed.
      for admin, stops Docker Desktop and WSL, and compacts the file; images and volumes stay. On
      2026-10-20 a 22.7 GB build cache had taken the file to 41.2 GB; prune plus compact brought it
      to 23.2 GB.
-   - *Docker Engine* should show this repo's `daemon.json`.
+   - *Docker Engine* should show this repo's `daemon.json`. Its build cache cap is 4 GB, down from
+     10 GB: BuildKit's GC only trims the cache it can reclaim, so a 10 GB cap still let the cache
+     reach 14–17 GB in a week of image builds, and the disk was back at 41 GB three weeks running.
+     `daemon.json` can't hold comments, so the reason lives here.
 5. **Startup apps.** Your call, not the repo's — `doctor.ps1` only *lists* what starts at sign-in, it
    no longer has an opinion about any of it. The ones usually worth turning off in
    *Settings → Apps → Startup* are Teams, WhatsApp, Telegram, ChatGPT, Claude, Gemini, Vesktop,
