@@ -1,0 +1,116 @@
+{
+  "version": "2.0.0",
+  // Visual Studio's Build / Rebuild / Clean / Run for a nopCommerce checkout.
+  // Installed into <checkout>\.vscode\ by the dotfiles install.ps1.
+  //
+  // "options.statusbar" is read by the Tasks extension (actboy168.tasks), which turns
+  // these into status-bar buttons. Without it they are all still under
+  // Ctrl+Shift+P > "Tasks: Run Task".
+  "tasks": [
+    {
+      // Build Solution (Ctrl+Shift+B). Builds whatever dotnet.defaultSolution in
+      // settings.json points at; plugins build straight into Nop.Web\Plugins.
+      // -nodeReuse:false lets the MSBuild worker processes exit with the build
+      // instead of idling in RAM.
+      "label": "build: dev",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/${config:dotnet.defaultSolution}", "-nodeReuse:false", "-m:4", "-v:m", "/property:GenerateFullPaths=true"],
+      "problemMatcher": "$msCompile",
+      "group": { "kind": "build", "isDefault": true },
+      "options": { "statusbar": { "label": "$(tools) Build" } }
+    },
+    {
+      "label": "rebuild: dev",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/${config:dotnet.defaultSolution}", "--no-incremental", "-nodeReuse:false", "-m:4", "-v:m", "/property:GenerateFullPaths=true"],
+      "problemMatcher": "$msCompile",
+      "group": "build",
+      "options": { "statusbar": { "label": "$(refresh) Rebuild" } }
+    },
+    {
+      "label": "clean: dev",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["clean", "${workspaceFolder}/${config:dotnet.defaultSolution}", "-nodeReuse:false", "-v:m"],
+      "problemMatcher": "$msCompile",
+      "options": { "statusbar": { "label": "$(trash) Clean" } }
+    },
+    {
+      // dotnet clean leaves plugins that are no longer built in Nop.Web\Plugins.
+      // This wipes every bin\ and obj\ and all built plugins, keeping Plugins\Uploaded.
+      "label": "clean: deep (bin, obj, Nop.Web/Plugins)",
+      "type": "process",
+      "command": "pwsh",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}/.vscode/Clean-Deep.ps1"],
+      "problemMatcher": [],
+      "options": { "statusbar": { "hide": true } }
+    },
+    {
+      // Faster when only Nop.Core, Nop.Data, Nop.Services, Nop.Web.Framework or Nop.Web changed
+      "label": "build: Nop.Web only",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/src/Presentation/Nop.Web/Nop.Web.csproj", "-nodeReuse:false", "-v:m", "/property:GenerateFullPaths=true"],
+      "problemMatcher": "$msCompile",
+      "group": "build",
+      "options": { "statusbar": { "hide": true } }
+    },
+    {
+      // Start Without Debugging (lighter than F5). Stop it with the trash icon in the
+      // terminal, or Ctrl+Shift+P > "Tasks: Terminate Task".
+      "label": "run: Nop.Web",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["bin/Debug/net9.0/Nop.Web.dll"],
+      "dependsOn": "build: dev",
+      "options": {
+        "cwd": "${workspaceFolder}/src/Presentation/Nop.Web",
+        "env": {
+          "ASPNETCORE_ENVIRONMENT": "Development",
+          "ASPNETCORE_URLS": "http://localhost:5000"
+        },
+        "statusbar": { "label": "$(play) Run" }
+      },
+      "problemMatcher": []
+    },
+    {
+      // The Roslyn compiler server (VBCSCompiler) and the Razor server stay resident
+      // after a build - measured at 526 MB after a full nopCommerce build, 15 MB after this.
+      "label": "free RAM: stop build servers",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build-server", "shutdown"],
+      "problemMatcher": [],
+      "options": { "statusbar": { "label": "$(dashboard) Free RAM" } }
+    },
+    {
+      // pgstart and pgstop are the PowerShell profile's functions: they find the
+      // service, cost one UAC prompt, and report a start that failed. So these load
+      // the profile - no -NoProfile here.
+      "label": "postgres: start",
+      "type": "process",
+      "command": "pwsh",
+      "args": ["-Command", "pgstart"],
+      "problemMatcher": [],
+      "options": { "statusbar": { "label": "$(database) PG start" } }
+    },
+    {
+      "label": "postgres: stop",
+      "type": "process",
+      "command": "pwsh",
+      "args": ["-Command", "pgstop"],
+      "problemMatcher": [],
+      "options": { "statusbar": { "hide": true } }
+    },
+    {
+      "label": "postgres: status",
+      "type": "process",
+      "command": "pwsh",
+      "args": ["-NoProfile", "-Command", "Get-Service 'postgresql*' | Format-Table Name, Status, StartType -AutoSize"],
+      "problemMatcher": [],
+      "options": { "statusbar": { "hide": true } }
+    }
+  ]
+}

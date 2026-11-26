@@ -1,0 +1,41 @@
+{
+  // F5 / Ctrl+F5 for a nopCommerce checkout. Installed into <checkout>\.vscode\ by the
+  // dotfiles install.ps1. net9.0 matches nopCommerce 4.80 and 4.90; change the program
+  // path if a release moves to a newer target framework.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Nop.Web (build + debug)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build: dev",
+      "program": "${workspaceFolder}/src/Presentation/Nop.Web/bin/Debug/net9.0/Nop.Web.dll",
+      // nopCommerce resolves App_Data, Plugins and Themes from the content root, i.e. this cwd
+      "cwd": "${workspaceFolder}/src/Presentation/Nop.Web",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5000"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+      },
+      // nopCommerce loads hundreds of assemblies; don't list each one in the debug console
+      "logging": { "moduleLoad": false },
+      "justMyCode": true
+    },
+    {
+      "name": "Nop.Web (debug, skip build)",
+      "type": "coreclr",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/Presentation/Nop.Web/bin/Debug/net9.0/Nop.Web.dll",
+      "cwd": "${workspaceFolder}/src/Presentation/Nop.Web",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5000"
+      },
+      "logging": { "moduleLoad": false },
+      "justMyCode": true
+    }
+  ]
+}

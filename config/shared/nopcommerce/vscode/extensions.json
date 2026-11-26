@@ -1,0 +1,16 @@
+{
+  // Installed into <checkout>\.vscode\ by the dotfiles install.ps1. VS Code offers
+  // these when the folder is opened.
+  "recommendations": [
+    "ms-dotnettools.csdevkit",
+    "ms-ossdata.vscode-pgsql",
+    // Shows tasks.json's Build / Rebuild / Clean / Run as status-bar buttons
+    "actboy168.tasks"
+  ],
+  // IntelliCode for C# Dev Kit runs its own model process; Ionide (F#) starts a
+  // language server that measured 845 MB in a repo with no F# in it
+  "unwantedRecommendations": [
+    "ms-dotnettools.vscodeintellicode-csharp",
+    "ionide.ionide-fsharp"
+  ]
+}

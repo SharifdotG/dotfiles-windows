@@ -1,0 +1,42 @@
+{
+  // Workspace settings for a nopCommerce checkout. Installed into <checkout>\.vscode\
+  // by the dotfiles install.ps1 - see docs\NOPCOMMERCE.md. VS Code's Settings Sync
+  // does not carry a workspace's .vscode folder, and nopCommerce's .gitignore
+  // excludes it, so this repo is the only thing that moves it between machines.
+
+  // The whole solution, every plugin included. The Build, Rebuild and Clean tasks
+  // read this setting too. For a lighter session run .vscode\New-DevSlnf.ps1 and
+  // point this at "src/NopCommerce.Dev.slnf" - doctor.ps1 ignores this one key, and
+  // install.ps1 puts it back to the full solution the next time it replaces the file.
+  "dotnet.defaultSolution": "src/NopCommerce.sln",
+
+  // Analyze only the files that are open, not the whole solution in the background
+  "dotnet.backgroundAnalysis.analyzerDiagnosticsScope": "openFiles",
+  "dotnet.backgroundAnalysis.compilerDiagnosticsScope": "openFiles",
+
+  // Keep the file watcher away from build output, npm packages and runtime data
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/bin/**": true,
+    "**/obj/**": true,
+    "**/node_modules/**": true,
+    "**/src/Presentation/Nop.Web/Plugins/**": true,
+    "**/src/Presentation/Nop.Web/App_Data/**": true,
+    "**/src/Presentation/Nop.Web/Logs/**": true,
+    "**/src/Presentation/Nop.Web/wwwroot/lib/**": true,
+    "**/src/Presentation/Nop.Web/wwwroot/bundles/**": true,
+    "**/src/Presentation/Nop.Web/wwwroot/images/thumbs/**": true
+  },
+  "search.exclude": {
+    "**/bin": true,
+    "**/obj": true,
+    "**/node_modules": true,
+    "**/src/Presentation/Nop.Web/Plugins": true,
+    "**/src/Presentation/Nop.Web/wwwroot/lib": true,
+    "**/src/Presentation/Nop.Web/wwwroot/bundles": true,
+    "**/src/Presentation/Nop.Web/wwwroot/images/thumbs": true,
+    "**/*.min.js": true,
+    "**/*.min.css": true
+  },
+  "search.followSymlinks": false
+}

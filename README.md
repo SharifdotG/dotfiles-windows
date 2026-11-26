@@ -89,6 +89,7 @@ with a fresh environment.
 | `config\shared\wallpaper\wallpaper.jpg` | The desktop wallpaper. `install.ps1` copies it to `%LOCALAPPDATA%\dotfiles\` and points Windows at that copy, Fill-style |
 | `config\shared\office\configuration.xml` | Office Deployment Tool config: Word, Excel and PowerPoint, with no OneNote, OneDrive, Outlook or bundled Teams |
 | `config\shared\postgresql\tuning.sql` | Memory limits for the native PostgreSQL used by nopCommerce |
+| `config\shared\nopcommerce\vscode\` | A nopCommerce checkout's `.vscode\` folder: the Visual Studio buttons as tasks, F5, low-RAM C# Dev Kit settings, and two helper scripts. `install.ps1` copies it into every folder in `D:\Code` that holds `src\NopCommerce.sln` |
 | `lib\json.ps1` | Reads JSON-with-comments and compares only the keys this repo sets, for the config files their own programs rewrite |
 | `config\laptop\profile.ps1`, `config\desktop\profile.ps1` | What each machine adds: files, debloat switches, memory-table rows. Data only |
 | `config\desktop\powershell\machine.ps1` | `gameprep`: stops PostgreSQL, Docker Desktop and WSL before a game |
@@ -98,6 +99,7 @@ with a fresh environment.
 | `scripts\compact-docker.ps1` | Admin. Shrinks Docker's `docker_data.vhdx` on `D:` after a prune, since Docker Desktop no longer does |
 | `docs\SETUP.md` | The shared runbook: pre-wipe backup, apps, apply, restore |
 | `docs\LAPTOP.md`, `docs\DESKTOP.md` | Each machine's BIOS, install, drivers, power and measurements. The desktop's also covers the HDD's ext4-to-NTFS move, Memory Integrity and gaming |
+| `docs\NOPCOMMERCE.md` | Setting up a nopCommerce checkout on either machine: clone, workspace files, first build, the install page against PostgreSQL on 5434, day-to-day use and the failures seen so far |
 | `migrate/backup.sh` | Bash, run on the laptop's CachyOS before the wipe. Puts the named projects' (`-p`) local-only files, their databases and volumes, MCP servers, skills and Claude sessions into one checksummed folder. Reuses `dotfiles-linux`'s `db-backup.sh` and `agents-backup.sh` |
 | `migrate\backup.ps1` | The Windows-to-Windows counterpart, for moving between the laptop and the desktop. Puts MCP servers (Claude Code and Claude Desktop), skills, Claude settings and the named projects' (`-Project`) Postgres databases into the same checksummed layout |
 | `migrate\restore.ps1` | Run on Windows, on both machines, from that same folder. Verifies it, clones the projects into `D:\Code`, restores their data, and puts Claude Code back under the Windows paths |
@@ -115,7 +117,7 @@ with a fresh environment.
 | Akonadi, Baloo and PackageKit removed or masked | Widgets, Copilot, Recall, Bing, suggestions, telemetry, Game Bar, Delivery Optimization, OneDrive, new Outlook and consumer apps removed or disabled. Office installs without OneNote, OneDrive or Outlook | `debloat\windows.ps1`, `config\shared\office` |
 | gamemode on the desktop | Game Mode on, and `gameprep` hands the VM and PostgreSQL memory back before a game | DESKTOP stage 7, `config\desktop` |
 | `NODE_OPTIONS`, `NX_DAEMON` and `DOTNET_gcServer` in `.zshrc` | The same values, as persistent user environment variables, so IDEs inherit them too | `config\shared\targets.ps1` |
-| VS Code watcher and search excludes; tsserver capped at 3 GB | Not carried here — VS Code's own Settings Sync does it | VS Code, signed in with GitHub |
+| VS Code watcher and search excludes; tsserver capped at 3 GB | Not carried here — VS Code's own Settings Sync does it. The exception is nopCommerce's workspace `.vscode\`, which Settings Sync doesn't carry: watcher excludes and open-files-only C# analysis | VS Code, signed in with GitHub; `config\shared\nopcommerce` |
 | `fs.inotify.max_user_watches` | Nothing to raise. On Windows the cost of huge file trees is Defender scanning them, so projects, package caches and the PostgreSQL data go on a **Dev Drive**: ReFS, trusted, which puts Defender in performance mode | LAPTOP/DESKTOP stage 2, `install.ps1 -DevDrive` |
 
 **Why the VM cap is 5 GB.** Native builds (Node, Nx, .NET) and PostgreSQL run on Windows; only the
@@ -210,7 +212,9 @@ No tokens, keys or credential helpers are stored here.
 - **VS Code is deliberately not managed here.** Its Settings Sync, signed in with a GitHub account,
   already carries settings, keybindings and extensions between machines, and rewrites them whenever
   it syncs — so a copy in this repo would be a second owner fighting the first. Nothing to install,
-  nothing to back up, nothing to restore.
+  nothing to back up, nothing to restore. The one exception is a **workspace's** `.vscode\` folder,
+  which Settings Sync never carries: nopCommerce's lives in `config\shared\nopcommerce\vscode\`
+  ([docs/NOPCOMMERCE.md](docs/NOPCOMMERCE.md)).
 - **Win11Debloat's default app list removes the new Teams.** `debloat\windows.ps1` keeps it. If you
   ever run Win11Debloat by hand with `-RunDefaults`, Teams goes.
 - **Windows Terminal's `profiles.list` must not be empty.** Terminal does not fill it in for you: an

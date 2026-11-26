@@ -347,6 +347,9 @@ credential file.
 installer's `postgresql.conf`. To undo the whole thing: `ALTER SYSTEM RESET ALL;` then restart. The
 file itself explains what each of the five settings is for and which ones need the restart.
 
+The nopCommerce checkout itself — clone, VS Code workspace, first build, the install page — is
+[NOPCOMMERCE.md](NOPCOMMERCE.md).
+
 ### Desktop wallpaper
 
 Nothing to do by hand — `install.ps1` sets it. `config\shared\wallpaper\wallpaper.jpg` is copied to
@@ -542,7 +545,8 @@ $pg = "$env:ProgramFiles\PostgreSQL\18\bin"
 
 If roles are missing, apply the dump's `.globals.sql` with `psql` first. Point nopCommerce's
 `appsettings.json` connection string at **`localhost:5434`** — not 5432, which belongs to a project's
-Postgres container (see the PostgreSQL section in stage 2).
+Postgres container (see the PostgreSQL section in stage 2). For a fresh store instead of a dump, and
+for the checkout's VS Code setup, see [NOPCOMMERCE.md](NOPCOMMERCE.md).
 
 **Hot reload in containers.** Services that bind-mount their source (`./app:/app/app`, say) don't
 receive file-change events from files on the Windows side. Switch the
@@ -552,7 +556,8 @@ environment.
 **VS Code.** Nothing to do, and nothing in this repo. Sign in to **Settings Sync** with your GitHub
 account (*gear → Backup and Sync Settings*) and it restores settings, keybindings, extensions,
 snippets and UI state on its own. The one extension worth checking for afterwards is the PostgreSQL
-one this runbook assumes, `ms-ossdata.vscode-pgsql`.
+one this runbook assumes, `ms-ossdata.vscode-pgsql`. Settings Sync doesn't carry a workspace's
+`.vscode\` folder; for a nopCommerce checkout, `install.ps1` does ([NOPCOMMERCE.md](NOPCOMMERCE.md)).
 
 ### Moving between the laptop and the desktop
 

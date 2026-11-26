@@ -8,6 +8,13 @@ $terminal = @('Microsoft.WindowsTerminal_8wekyb3d8bbwe', 'Microsoft.WindowsTermi
     ForEach-Object { Join-Path $packages $_ }
 $wallpaper = Join-Path $env:LOCALAPPDATA 'dotfiles\wallpaper.jpg'
 
+# nopCommerce checkouts: every folder in D:\Code (restore.ps1's -CodeRoot, on the
+# Dev Drive) that holds src\NopCommerce.sln. Found by shape rather than by name, so
+# no project name is written into this public repo, and a checkout cloned later is
+# picked up by the next install.ps1 run. None found means no entries at all.
+$nopCheckouts = @(Get-ChildItem 'D:\Code' -Directory -ErrorAction Ignore |
+    Where-Object { Test-Path (Join-Path $_.FullName 'src\NopCommerce.sln') })
+
 @{
     # Source is repo-relative. OnlyIf, when present, is a folder that must already
     # exist - the Store package folder of each Windows Terminal (stable is built
@@ -32,10 +39,27 @@ $wallpaper = Join-Path $env:LOCALAPPDATA 'dotfiles\wallpaper.jpg'
             @{ Source = 'config\shared\windows-terminal\settings.json'; Target = Join-Path $package 'LocalState\settings.json'; OnlyIf = $package
                Compare = 'JsonSubset'; Ignore = @('$schema', '$help', 'defaultProfile') }
         }
-        # No VS Code here on purpose. Its own Settings Sync, signed in with a
-        # GitHub account, already carries settings, keybindings and extensions
-        # across machines - and it writes them back whenever it syncs, so a copy
-        # in this repo would be a second owner fighting the first.
+        # No VS Code user settings here on purpose. Its own Settings Sync, signed in
+        # with a GitHub account, already carries settings, keybindings and
+        # extensions across machines - and it writes them back whenever it syncs,
+        # so a copy in this repo would be a second owner fighting the first.
+        #
+        # The exception is a WORKSPACE's .vscode folder, which Settings Sync never
+        # carries. nopCommerce's own .gitignore excludes it, so nothing else would
+        # move it to the other machine. docs\NOPCOMMERCE.md explains each file.
+        # settings.json is JsonSubset because extensions write their own keys into
+        # it; dotnet.defaultSolution is ignored because pointing it at a solution
+        # filter for a while is a normal, local choice.
+        foreach ($checkout in $nopCheckouts) {
+            $vscode = Join-Path $checkout.FullName '.vscode'
+            @{ Source = 'config\shared\nopcommerce\vscode\settings.json';   Target = Join-Path $vscode 'settings.json'
+               Compare = 'JsonSubset'; Ignore = @('dotnet.defaultSolution') }
+            @{ Source = 'config\shared\nopcommerce\vscode\tasks.json';      Target = Join-Path $vscode 'tasks.json';      Compare = 'JsonSubset' }
+            @{ Source = 'config\shared\nopcommerce\vscode\launch.json';     Target = Join-Path $vscode 'launch.json';     Compare = 'JsonSubset' }
+            @{ Source = 'config\shared\nopcommerce\vscode\extensions.json'; Target = Join-Path $vscode 'extensions.json'; Compare = 'JsonSubset' }
+            @{ Source = 'config\shared\nopcommerce\vscode\New-DevSlnf.ps1'; Target = Join-Path $vscode 'New-DevSlnf.ps1' }
+            @{ Source = 'config\shared\nopcommerce\vscode\Clean-Deep.ps1';  Target = Join-Path $vscode 'Clean-Deep.ps1' }
+        }
         # Git's XDG global file. ~\.gitconfig is left to you, GitHub Desktop and
         # `git config --global` - see the header of config\shared\git\config.
         @{ Source = 'config\shared\git\config';             Target = Join-Path $HOME '.config\git\config' }
