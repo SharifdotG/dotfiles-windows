@@ -32,6 +32,15 @@ swap=2GB
 # Keep it on the Dev Drive next to Docker's disk. Backslashes must be doubled.
 swapFile=D:\\Docker\\swap.vhdx
 
+# When processes in the VM crash, WSL writes a core dump of each one to
+# %TEMP%\wsl-crashes on C:. Its default limit is 10 files, but nothing limits
+# their size: on 2026-11-27 D: filled up, the VM died with SIGBUS, and the dumps
+# took 17.7 GB of C: (14.6 GB of it SQL Server's). Keep one dump, next to Docker's
+# disk. If D: is the drive that's full, the dump just fails to write, which is
+# better than filling C:.
+crashDumpFolder=D:\\Docker\\wsl-crashes
+maxCrashDumpCount=1
+
 # WSLg - the Wayland/X11 stack for Linux GUI apps, run in its own system distro.
 # Nothing here needs Linux GUI apps.
 guiApplications=false
