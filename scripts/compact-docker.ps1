@@ -11,7 +11,7 @@
     It stops Docker Desktop and shuts WSL down, then runs diskpart's `compact vdisk` on the file.
     Images, containers and volumes are untouched. Needs admin; it relaunches itself elevated.
     Stopping Docker that way strands its secrets-engine socket, which crashes the next start,
-    so the script moves that folder aside too.
+    so the script moves that folder aside once the compact is done.
 
     Prune first, or there is nothing to give back: `dprune` (the PowerShell profile), or
     `docker builder prune -af` for the build cache, which is usually the bulk of it. Measured
@@ -53,22 +53,6 @@ Get-Process 'Docker Desktop', 'com.docker.backend', 'com.docker.build' -ErrorAct
 Get-Process 'Docker Desktop', 'com.docker.backend' -ErrorAction SilentlyContinue | Wait-Process -Timeout 30
 wsl --shutdown
 
-# Killing Docker leaves its secrets engine's AF_UNIX socket behind, and Windows can't open or
-# delete that file afterwards. On the next start Docker fails to rename it and crashes with
-# "initializing Secrets Engine ... The file cannot be accessed by the system". Renaming the
-# folder around it still works, and Docker creates a fresh one.
-$secrets = Join-Path $env:LOCALAPPDATA 'docker-secrets-engine'
-if (Test-Path -LiteralPath (Join-Path $secrets 'engine.sock')) {
-    $stale = 'docker-secrets-engine.stale-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-    try {
-        Rename-Item -LiteralPath $secrets -NewName $stale
-        Write-Info "Moved Docker's stale secrets socket aside ($stale)"
-    } catch {
-        # Not worth abandoning the compact over; Docker would just need the same fix by hand.
-        Write-Warning "Couldn't move $secrets aside: $($_.Exception.Message)"
-    }
-}
-
 # Read-only attach is enough for compact, and can't change what's inside the disk.
 Write-Info 'Compacting (a few minutes)'
 $script = New-TemporaryFile
@@ -83,6 +67,30 @@ detach vdisk
     if ($LASTEXITCODE -ne 0) { throw "diskpart exited with $LASTEXITCODE" }
 } finally {
     Remove-Item -LiteralPath $script -Force
+}
+
+# Killing Docker leaves its secrets engine's AF_UNIX socket behind, and Windows can't open or
+# delete that file afterwards. On the next start Docker fails to rename it and crashes with
+# "initializing Secrets Engine ... The file cannot be accessed by the system". Renaming the
+# folder around it still works, and Docker creates a fresh one. This runs after the compact,
+# not straight after the kill: on 2026-12-01 a rename at that point left the socket in place,
+# most likely because part of Docker still held the folder. Minutes later nothing does, and the
+# retries cover anything slower still.
+$secrets = Join-Path $env:LOCALAPPDATA 'docker-secrets-engine'
+if (Test-Path -LiteralPath (Join-Path $secrets 'engine.sock')) {
+    $stale = 'docker-secrets-engine.stale-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+    for ($try = 1; $try -le 5; $try++) {
+        try {
+            Rename-Item -LiteralPath $secrets -NewName $stale
+            Write-Info "Moved Docker's stale secrets socket aside ($stale)"
+            break
+        } catch {
+            if ($try -lt 5) { Start-Sleep -Seconds 3; continue }
+            # Not worth failing over: the compact is done, and the fix by hand is this rename.
+            Write-Warning ("Couldn't move $secrets aside: $($_.Exception.Message) " +
+                "Rename that folder before starting Docker, or it crashes on start.")
+        }
+    }
 }
 
 $after = (Get-Item -LiteralPath $Path).Length
