@@ -9,12 +9,14 @@
     the space inside the disk; this script hands it back to D:.
 
     It stops Docker Desktop and shuts WSL down, then runs diskpart's `compact vdisk` on the file.
-    Images, containers and volumes are untouched. Needs admin; it relaunches itself elevated.
-    Stopping Docker that way strands its secrets-engine socket, which crashes the next start,
-    so the script moves that folder aside once the compact is done.
+    Images, containers and volumes are untouched. diskpart needs admin, so the script relaunches
+    itself elevated for that part only; the admin window closes by itself when it's done, and this
+    window prints what it did (also appended to -LogPath).
 
-    Each elevated run appends to a log (-LogPath), so what it did is still readable after the
-    admin window is closed.
+    Stopping Docker that way strands its secrets-engine socket, which crashes the next start, so
+    the script then moves that folder aside - from THIS window, not the admin one. On 2026-12-07
+    and 2026-12-09 the elevated window (the Store build of PowerShell 7.7 preview) didn't see the
+    folder at all, while the normal shell moved it every time.
 
     Prune first, or there is nothing to give back: `dprune` (the PowerShell profile), or
     `docker builder prune -af` for the build cache, which is usually the bulk of it. Measured
@@ -30,7 +32,9 @@
 [CmdletBinding()]
 param(
     [string]$Path = 'D:\Docker\DockerDesktopWSL\disk\docker_data.vhdx',
-    [string]$LogPath = 'D:\Docker\compact-docker.log'
+    [string]$LogPath = 'D:\Docker\compact-docker.log',
+    # Set by the script itself when it relaunches elevated: compact only, then exit.
+    [switch]$Elevated
 )
 
 Set-StrictMode -Version Latest
@@ -39,17 +43,75 @@ $ErrorActionPreference = 'Stop'
 function Write-Info($msg) { Write-Host "[-] $msg" -ForegroundColor Cyan }
 function Write-Success($msg) { Write-Host "[+] $msg" -ForegroundColor Green }
 
+# Killing Docker leaves its secrets engine's AF_UNIX socket behind, and Windows can't open or
+# delete that file afterwards. On the next start Docker fails to rename it and crashes with
+# "initializing Secrets Engine ... The file cannot be accessed by the system". Renaming the folder
+# around it still works, and Docker creates a fresh one. The folder is moved whenever it exists,
+# without testing for engine.sock first; a fresh folder costs Docker nothing. Retries cover
+# anything that still holds it for a few seconds.
+function Move-SecretsFolder {
+    $secrets = Join-Path $env:LOCALAPPDATA 'docker-secrets-engine'
+    if (-not (Test-Path -LiteralPath $secrets -PathType Container)) {
+        Write-Info "No secrets-engine folder at $secrets; nothing to move"
+        return
+    }
+    $stale = 'docker-secrets-engine.stale-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+    for ($try = 1; $try -le 5; $try++) {
+        try {
+            Rename-Item -LiteralPath $secrets -NewName $stale
+            Write-Info "Moved Docker's secrets-engine folder aside ($stale)"
+            return
+        } catch {
+            if ($try -lt 5) { Start-Sleep -Seconds 3; continue }
+            Write-Warning ("Couldn't move $secrets aside: $($_.Exception.Message) " +
+                'Rename that folder before starting Docker, or it crashes on start.')
+        }
+    }
+}
+
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
+
 if (-not $isAdmin) {
-    Write-Info 'diskpart needs admin - relaunching elevated'
-    Start-Process pwsh -Verb RunAs -Wait -ArgumentList @(
-        '-NoProfile', '-NoExit', '-File', "`"$PSCommandPath`"", '-Path', "`"$Path`"",
-        '-LogPath', "`"$LogPath`"")
+    # Remember where the log ends, so only this run's lines are shown afterwards.
+    $seen = if (Test-Path -LiteralPath $LogPath) { @(Get-Content -LiteralPath $LogPath).Count } else { 0 }
+
+    Write-Info 'diskpart needs admin - relaunching elevated (the admin window closes by itself)'
+    try {
+        $child = Start-Process pwsh -Verb RunAs -Wait -PassThru -ArgumentList @(
+            '-NoProfile', '-File', "`"$PSCommandPath`"", '-Path', "`"$Path`"",
+            '-LogPath', "`"$LogPath`"", '-Elevated')
+    } catch {
+        Write-Warning "The admin prompt was declined or failed ($($_.Exception.Message)). Nothing was changed."
+        return
+    }
+
+    # The admin window's own output, from the log. Transcript headers are left out.
+    $lines = @()
+    if (Test-Path -LiteralPath $LogPath) {
+        $lines = @(Get-Content -LiteralPath $LogPath | Select-Object -Skip $seen |
+            Where-Object { $_ -match '^(\[|DiskPart|WARNING|diskpart|No disk)' })
+        $lines | ForEach-Object { Write-Host "    $_" }
+    }
+    # ExitCode can come back empty for an elevated child; the log's [!] line is the backstop.
+    $failed = ($null -ne $child.ExitCode -and $child.ExitCode -ne 0) -or ($lines -match '^\[!\]')
+    if (-not $lines) { Write-Warning "Nothing from the admin part reached $LogPath." }
+    if ($failed) {
+        Write-Warning "The admin part failed (exit $($child.ExitCode)); see $LogPath. The secrets folder was left alone."
+        return
+    }
+
+    # Only move the folder while Docker is stopped; a running Docker is using it.
+    if (Get-Process 'Docker Desktop', 'com.docker.backend' -ErrorAction SilentlyContinue) {
+        Write-Info 'Docker is running again already, so its secrets folder is in use; left alone'
+    } else {
+        Move-SecretsFolder
+    }
+    Write-Info 'Start Docker Desktop again when you need it'
     return
 }
 
-# The admin window is easy to close before reading it; the log keeps what it said.
+# Elevated from here on. The log keeps what this window said.
 Start-Transcript -LiteralPath $LogPath -Append | Out-Null
 try {
     if (-not (Test-Path -LiteralPath $Path)) { throw "No disk at $Path" }
@@ -80,39 +142,16 @@ detach vdisk
         Remove-Item -LiteralPath $script -Force
     }
 
-    # Killing Docker leaves its secrets engine's AF_UNIX socket behind, and Windows can't open or
-    # delete that file afterwards. On the next start Docker fails to rename it and crashes with
-    # "initializing Secrets Engine ... The file cannot be accessed by the system". Renaming the
-    # folder around it still works, and Docker creates a fresh one. This runs after the compact,
-    # not straight after the kill: on 2026-12-01 a rename at that point left the socket in place,
-    # most likely because part of Docker still held the folder. Minutes later nothing does, and
-    # the retries cover anything slower still.
-    # The folder is moved whenever it exists, without first testing for engine.sock: on
-    # 2026-12-07 the socket was there but this step didn't move it, and a test for a file Windows
-    # can't open is the likely gap. A fresh folder costs Docker nothing.
-    $secrets = Join-Path $env:LOCALAPPDATA 'docker-secrets-engine'
-    if (Test-Path -LiteralPath $secrets -PathType Container) {
-        $stale = 'docker-secrets-engine.stale-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-        for ($try = 1; $try -le 5; $try++) {
-            try {
-                Rename-Item -LiteralPath $secrets -NewName $stale
-                Write-Info "Moved Docker's secrets-engine folder aside ($stale)"
-                break
-            } catch {
-                if ($try -lt 5) { Start-Sleep -Seconds 3; continue }
-                # Not worth failing over: the compact is done, and the fix by hand is this rename.
-                Write-Warning ("Couldn't move $secrets aside: $($_.Exception.Message) " +
-                    "Rename that folder before starting Docker, or it crashes on start.")
-            }
-        }
-    } else {
-        Write-Info "No secrets-engine folder at $secrets; nothing to move"
-    }
-
     $after = (Get-Item -LiteralPath $Path).Length
     Write-Success ('{0:N1} GB -> {1:N1} GB, {2:N1} GB back on {3}' -f
         ($before / $gb), ($after / $gb), (($before - $after) / $gb), (Split-Path -Qualifier $Path))
-    Write-Info 'Start Docker Desktop again when you need it'
-} finally {
+
+    # Run directly from an admin shell (not via the relaunch), nothing else will move the folder,
+    # so try here - though an elevated window may not see it; check before starting Docker.
+    if (-not $Elevated) { Move-SecretsFolder }
+} catch {
+    Write-Host "[!] $($_.Exception.Message)" -ForegroundColor Red
     Stop-Transcript | Out-Null
+    exit 1
 }
+Stop-Transcript | Out-Null
