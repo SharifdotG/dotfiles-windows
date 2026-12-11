@@ -13,10 +13,16 @@
     itself elevated for that part only; the admin window closes by itself when it's done, and this
     window prints what it did (also appended to -LogPath).
 
-    Stopping Docker that way strands its secrets-engine socket, which crashes the next start, so
-    the script then moves that folder aside - from THIS window, not the admin one. On 2026-12-07
-    and 2026-12-09 the elevated window (the Store build of PowerShell 7.7 preview) didn't see the
-    folder at all, while the normal shell moved it every time.
+    Stopping Docker that way can strand its secrets-engine socket, which crashes the next start,
+    so the script then moves that folder aside from this window, if there is one. "No folder" is
+    the normal result.
+
+    Start Docker Desktop from the Start menu or Explorer, not from a shell inside a packaged app.
+    The Claude desktop app is one: anything its shell starts gets a private copy of AppData, so a
+    Docker Desktop launched that way kept its secrets folder where nothing else could see it -
+    the stale-socket crashes of November and December 2026 all came from that, and so did this
+    script's "no folder" reports at the time. `explorer.exe "<path to Docker Desktop.exe>"` hands
+    the launch to the real session.
 
     Prune first, or there is nothing to give back: `dprune` (the PowerShell profile), or
     `docker builder prune -af` for the build cache, which is usually the bulk of it. Measured
@@ -147,7 +153,7 @@ detach vdisk
         ($before / $gb), ($after / $gb), (($before - $after) / $gb), (Split-Path -Qualifier $Path))
 
     # Run directly from an admin shell (not via the relaunch), nothing else will move the folder,
-    # so try here - though an elevated window may not see it; check before starting Docker.
+    # so try here.
     if (-not $Elevated) { Move-SecretsFolder }
 } catch {
     Write-Host "[!] $($_.Exception.Message)" -ForegroundColor Red
